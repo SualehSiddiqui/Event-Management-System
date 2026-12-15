@@ -1,1028 +1,950 @@
+.MODEL SMALL
+.STACK 100H
 
-.model small
-.stack 100h
-
-.data
-
-; -------------------------------
-; ARRAYS AND DATA
-; -------------------------------
-
+.DATA
 prices       DW 100, 150, 200
 seatsLeft    DB 50, 50, 50
 ticketsSold  DB 0, 0, 0
 
-; Last booking record:
-; [0] = Event number
-; [2] = Number of tickets
-; [4] = Bill amount
+seminarName  DB 'Seminar$'
+workshopName DB 'Workshop$'
+concertName  DB 'Concert$'
 
+; [0] = Event index, [2] = Number of tickets, [4] = Bill amount
 lastBooking  DW 0, 0, 0
+billHistory  DW 50 DUP(0)
+billCount    DB 0
 
-; Admin PIN = 1234
-adminPIN     DB '1', '2', '3', '4'
+adminPIN     DB '1','2','3','4'
 
-configuredTotal DW 100
+configuredTotal DW 500
+totalRevenue    DW 0
 
-attempts     DB 0
+billAmount   DW 0
 eventChoice  DB 0
 ticketCount  DB 0
-peopleCount  DB 0
-billAmount   DW 0
 
-; -------------------------------
-; MAIN MENU STRINGS
-; -------------------------------
+newline      DB 13,10,'$'
 
-mainTitle DB 13,10,'===== EVENT MANAGEMENT SYSTEM =====',13,10,'$'
-mainMenu  DB 13,10,'1. Admin Panel',13,10
-          DB '2. User Panel',13,10
-          DB '3. Exit',13,10
-          DB 'Enter choice: $'
+mainTitle    DB 13,10,'===== EVENT MANAGEMENT SYSTEM =====$'
+mainMenu     DB 13,10,'1. Admin Panel'
+             DB 13,10,'2. User Panel'
+             DB 13,10,'3. Exit'
+             DB 13,10,'Enter choice: $'
 
-adminMenu DB 13,10,'===== ADMIN PANEL =====',13,10
-          DB '1. Set Total Price',13,10
-          DB '2. Set Ticket Price',13,10
-          DB '3. View Total Tickets Sold',13,10
-          DB '4. Back',13,10
-          DB 'Enter choice: $'
+adminTitle   DB 13,10,'===== ADMIN PANEL =====$'
+adminMenu    DB 13,10,'1. Set Total Price'
+             DB 13,10,'2. Set Ticket Price'
+             DB 13,10,'3. View Total Tickets Sold'
+             DB 13,10,'4. Back'
+             DB 13,10,'Enter choice: $'
 
-userMenu  DB 13,10,'===== USER PANEL =====',13,10
-          DB '1. Book Ticket',13,10
-          DB '2. View Price List',13,10
-          DB '3. Check Seats Left',13,10
-          DB '4. Split Last Bill',13,10
-          DB '5. Generate Receipt',13,10
-          DB '6. Back',13,10
-          DB 'Enter choice: $'
+userTitle    DB 13,10,'===== USER PANEL =====$'
+userMenu     DB 13,10,'1. Book Ticket'
+             DB 13,10,'2. View Price List'
+             DB 13,10,'3. Check Seats Left'
+             DB 13,10,'4. Split Last Bill'
+             DB 13,10,'5. Generate Receipt'
+             DB 13,10,'6. Back'
+             DB 13,10,'Enter choice: $'
 
-; -------------------------------
-; GENERAL STRINGS
-; -------------------------------
+pinMsg       DB 13,10,'Enter 4-digit Admin PIN: $'
+wrongPinMsg  DB 13,10,'Incorrect PIN!$'
+lockedMsg    DB 13,10,'Maximum attempts reached!$'
 
-pinMsg    DB 13,10,'Enter 4-digit Admin PIN: $'
-pinWrong  DB 13,10,'Incorrect PIN!',13,10,'$'
-pinLocked DB 13,10,'Maximum attempts reached!',13,10,'$'
+totalMsg     DB 13,10,'Enter daily revenue target (100-999): $'
+totalSetMsg  DB 13,10,'Revenue target updated successfully!$'
 
-invalidMsg DB 13,10,'Invalid input!',13,10,'$'
-successMsg DB 13,10,'Operation successful!',13,10,'$'
+eventMsg     DB 13,10,'Select Event:'
+             DB 13,10,'1. Seminar'
+             DB 13,10,'2. Workshop'
+             DB 13,10,'3. Concert'
+             DB 13,10,'Enter choice: $'
 
-totalMsg  DB 13,10,'Enter new total price (100-999): $'
-priceMsg  DB 13,10,'Select event (1-3): $'
-newPriceMsg DB 13,10,'Enter new ticket price (100-249): $'
-priceSaved DB 13,10,'Ticket price updated!',13,10,'$'
+priceMsg     DB 13,10,'Enter new ticket price (100-249): $'
+priceSetMsg  DB 13,10,'Ticket price updated successfully!$'
 
-eventMsg DB 13,10,'Select Event:',13,10
-         DB '1. Seminar',13,10
-         DB '2. Workshop',13,10
-         DB '3. Concert',13,10
-         DB 'Choice: $'
+bookQtyMsg   DB 13,10,'Enter number of tickets (1-4): $'
 
-ticketMsg DB 13,10,'Enter number of tickets (1-4): $'
+bookingMsg   DB 13,10,'Booking successful!$'
+billMsg      DB 13,10,'Your Bill: Rs. $'
+discountMsg  DB 13,10,'Rs. 50 discount applied!$'
 
-noSeatsMsg DB 13,10,'Not enough seats available!',13,10,'$'
-noBookingMsg DB 13,10,'No previous booking found!',13,10,'$'
+notEnoughMsg DB 13,10,'Not enough seats available!$'
+invalidMsg   DB 13,10,'Invalid choice!$'
 
-discountMsg DB 13,10,'Group discount: Rs 50 applied.',13,10,'$'
+priceTitle   DB 13,10,'===== TICKET PRICE LIST =====$'
+seminarMsg   DB 13,10,'Seminar: Rs. $'
+workshopMsg  DB 13,10,'Workshop: Rs. $'
+concertMsg   DB 13,10,'Concert: Rs. $'
 
-billMsg DB 13,10,'Your Bill: Rs $'
-
-priceListMsg DB 13,10,'===== TICKET PRICE LIST =====',13,10,'$'
-seatListMsg DB 13,10,'===== AVAILABLE SEATS =====',13,10,'$'
-
-seminarMsg DB 13,10,'Seminar: Rs $'
-workshopMsg DB 13,10,'Workshop: Rs $'
-concertMsg DB 13,10,'Concert: Rs $'
-
-seminarSeat DB 13,10,'Seminar seats: $'
+seatsTitle   DB 13,10,'===== SEATS LEFT =====$'
+seminarSeat  DB 13,10,'Seminar seats: $'
 workshopSeat DB 13,10,'Workshop seats: $'
-concertSeat DB 13,10,'Concert seats: $'
+concertSeat  DB 13,10,'Concert seats: $'
 
-soldMsg DB 13,10,'Total tickets sold: $'
+soldMsg      DB 13,10,'Total tickets sold: $'
 
-splitMsg DB 13,10,'Enter number of people (2-9): $'
-shareMsg DB 13,10,'Share per person: Rs $'
-remainderMsg DB 13,10,'Remaining amount: Rs $'
+revenueMsg   DB 13,10,'Total Revenue: Rs. $'
+targetMsg    DB 13,10,'Daily Target: Rs. $'
+remainingMsg DB 13,10,'Remaining Amount: Rs. $'
+achievedMsg  DB 13,10,'Daily revenue target achieved!$'
+notAchieved  DB 13,10,'Daily revenue target not achieved yet.$'
 
-receiptTitle DB 13,10,'===== BOOKING RECEIPT =====',13,10,'$'
-receiptEvent DB 13,10,'Event: $'
-receiptTickets DB 13,10,'Tickets: $'
-receiptBill DB 13,10,'Total Bill: Rs $'
+splitMsg     DB 13,10,'Enter number of people (2-9): $'
+shareMsg     DB 13,10,'Each Person Pays: Rs. $'
+remainderMsg DB 13,10,'Remaining Amount: Rs. $'
+noBookingMsg DB 13,10,'No booking available!$'
 
-seminarName DB 'Seminar$'
-workshopName DB 'Workshop$'
-concertName DB 'Concert$'
+receiptTitle DB 13,10,'===== BOOKING RECEIPT =====$'
+eventLabel   DB 13,10,'Event: $'
+quantityMsg  DB 13,10,'Tickets: $'
 
-newline DB 13,10,'$'
-pressMsg DB 13,10,'Returning to menu...',13,10,'$'
+historyFull  DB 13,10,'Bill history is full! New bill was not stored.$'
+historyMsg   DB 13,10,'Bills stored in history: $'
 
-.code
+exitMsg      DB 13,10,'Thank you for using the system!$'
 
-; =====================================
-; MAIN PROGRAM
-; =====================================
+.CODE
 
 MAIN PROC
 
-    mov ax, @data
-    mov ds, ax
+    MOV AX, @DATA
+    MOV DS, AX
 
 MAIN_MENU:
 
-    call ClearScreen
+    LEA DX, newline
+    CALL PrintString
 
-    lea dx, mainTitle
-    call PrintString
+    LEA DX, mainTitle
+    CALL PrintString
 
-    lea dx, mainMenu
-    call PrintString
+    LEA DX, mainMenu
+    CALL PrintString
 
-    call ReadDigit
+    CALL ReadDigit
 
-    cmp al, 1
-    je OPEN_ADMIN
+    CMP AL, 1
+    JE OPEN_ADMIN
 
-    cmp al, 2
-    je OPEN_USER
+    CMP AL, 2
+    JE OPEN_USER
 
-    cmp al, 3
-    je EXIT_PROGRAM
+    CMP AL, 3
+    JE EXIT_PROGRAM
 
-    call InvalidInput
-    jmp MAIN_MENU
+    CALL InvalidChoice
+    JMP MAIN_MENU
 
 OPEN_ADMIN:
-    call AdminPanel
-    jmp MAIN_MENU
+    CALL AdminLogin
+    JMP MAIN_MENU
 
 OPEN_USER:
-    call UserPanel
-    jmp MAIN_MENU
+    CALL UserPanel
+    JMP MAIN_MENU
 
 EXIT_PROGRAM:
-    mov ah, 4Ch
-    int 21h
+
+    LEA DX, exitMsg
+    CALL PrintString
+
+    MOV AH, 4CH
+    INT 21H
 
 MAIN ENDP
 
+AdminLogin PROC
 
-; =====================================
-; CLEAR SCREEN USING INT 10H
-; =====================================
+    MOV BL, 3
 
-ClearScreen PROC
+LOGIN_ATTEMPT:
 
-    mov ax, 0600h
-    mov bh, 07h
-    mov cx, 0000h
-    mov dx, 184Fh
-    int 10h
+    LEA DX, pinMsg
+    CALL PrintString
 
-    ; Set cursor position
-
-    mov ah, 02h
-    mov bh, 00h
-    mov dx, 0000h
-    int 10h
-
-    ret
-
-ClearScreen ENDP
-
-
-; =====================================
-; PRINT STRING USING INT 21H
-; =====================================
-
-PrintString PROC
-
-    mov ah, 09h
-    int 21h
-
-    ret
-
-PrintString ENDP
-
-
-; =====================================
-; READ ONE VALID DIGIT
-; Returns number in AL (0-9)
-; =====================================
-
-ReadDigit PROC
-
-READ_AGAIN:
-
-    mov ah, 01h
-    int 21h
-
-    cmp al, '0'
-    jb READ_AGAIN
-
-    cmp al, '9'
-    ja READ_AGAIN
-
-    sub al, '0'
-
-    ret
-
-ReadDigit ENDP
-
-
-; =====================================
-; READ EXACTLY THREE DIGITS
-; Returns number in AX
-; =====================================
-
-ReadThreeDigits PROC
-
-    push bx
-    push cx
-    push dx
-    push si
-
-    xor bx, bx
-    mov cx, 3
-
-READ_THREE:
-
-    call ReadDigit
-
-    xor ah, ah
-    push ax
-
-    mov ax, bx
-    mov si, 10
-    mul si
-
-    pop dx
-    add ax, dx
-
-    mov bx, ax
-
-    loop READ_THREE
-
-    mov ax, bx
-
-    pop si
-    pop dx
-    pop cx
-    pop bx
-
-    ret
-
-ReadThreeDigits ENDP
-
-
-; =====================================
-; PRINT NUMBER AS THREE DIGITS
-; Example: 100, 050, 999
-; Input: AX
-; =====================================
-
-Print3Digits PROC
-
-    push ax
-    push bx
-    push cx
-    push dx
-
-    mov bx, 10
-
-    ; Separate units
-
-    xor dx, dx
-    div bx
-
-    mov cx, dx
-
-    ; Separate tens
-
-    xor dx, dx
-    div bx
-
-    mov bx, dx
-
-    ; Print hundreds
-
-    add al, '0'
-    mov dl, al
-    mov ah, 02h
-    int 21h
-
-    ; Print tens
-
-    mov dl, bl
-    add dl, '0'
-    mov ah, 02h
-    int 21h
-
-    ; Print units
-
-    mov dl, cl
-    add dl, '0'
-    mov ah, 02h
-    int 21h
-
-    pop dx
-    pop cx
-    pop bx
-    pop ax
-
-    ret
-
-Print3Digits ENDP
-
-
-; =====================================
-; INVALID INPUT MESSAGE
-; =====================================
-
-InvalidInput PROC
-
-    lea dx, invalidMsg
-    call PrintString
-
-    ret
-
-InvalidInput ENDP
-
-
-; =====================================
-; ADMIN PANEL
-; =====================================
-
-AdminPanel PROC
-
-    mov attempts, 0
-
-PIN_ATTEMPT:
-
-    call ClearScreen
-
-    lea dx, pinMsg
-    call PrintString
-
-    mov si, 0
-    mov cx, 4
-
-    mov bl, 1
+    MOV SI, 0
+    MOV CX, 4
+    MOV BH, 1
 
 CHECK_PIN:
 
-    call ReadDigit
+    CALL ReadDigit
+    ADD AL, '0'
 
-    add al, '0'
+    CMP AL, adminPIN[SI]
+    JE PIN_MATCH
 
-    cmp al, adminPIN[si]
-    je PIN_MATCH
-
-    mov bl, 0
+    MOV BH, 0
 
 PIN_MATCH:
 
-    inc si
+    INC SI
+    LOOP CHECK_PIN
 
-    loop CHECK_PIN
+    CMP BH, 1
+    JE ADMIN_ACCESS
 
-    cmp bl, 1
-    je ADMIN_ACCESS
+    LEA DX, wrongPinMsg
+    CALL PrintString
 
-    inc attempts
+    DEC BL
+    CMP BL, 0
+    JNE LOGIN_ATTEMPT
 
-    lea dx, pinWrong
-    call PrintString
-
-    cmp attempts, 3
-    jb PIN_ATTEMPT
-
-    lea dx, pinLocked
-    call PrintString
-
-    ret
+    LEA DX, lockedMsg
+    CALL PrintString
+    
+    RET
 
 ADMIN_ACCESS:
 
+    CALL AdminPanel
+    RET
+
+AdminLogin ENDP
+
+
+AdminPanel PROC
 ADMIN_MENU:
 
-    call ClearScreen
+    LEA DX, newline
+    CALL PrintString
 
-    lea dx, adminMenu
-    call PrintString
+    LEA DX, adminTitle
+    CALL PrintString
 
-    call ReadDigit
+    LEA DX, adminMenu
+    CALL PrintString
 
-    cmp al, 1
-    je SET_TOTAL
+    CALL ReadDigit
 
-    cmp al, 2
-    je SET_PRICE
+    CMP AL, 1
+    JE SET_TOTAL
 
-    cmp al, 3
-    je SHOW_SOLD
+    CMP AL, 2
+    JE SET_PRICE
 
-    cmp al, 4
-    je ADMIN_EXIT
+    CMP AL, 3
+    JE VIEW_SOLD
 
-    call InvalidInput
-    jmp ADMIN_MENU
+    CMP AL, 4
+    JE ADMIN_EXIT
+
+    CALL InvalidChoice
+    JMP ADMIN_MENU
 
 SET_TOTAL:
 
-    call SetTotalPrice
-    jmp ADMIN_MENU
+    CALL SetTotalPrice
+    JMP ADMIN_MENU
 
 SET_PRICE:
 
-    call SetTicketPrice
-    jmp ADMIN_MENU
+    CALL SetTicketPrice
+    JMP ADMIN_MENU
 
-SHOW_SOLD:
+VIEW_SOLD:
 
-    call ViewTotalSold
-    jmp ADMIN_MENU
+    CALL ViewTotalSold
+    JMP ADMIN_MENU
 
 ADMIN_EXIT:
 
-    ret
+    RET
 
 AdminPanel ENDP
-
-
-; =====================================
-; SET TOTAL PRICE
-; =====================================
-
+ 
+ 
 SetTotalPrice PROC
 
-    lea dx, totalMsg
-    call PrintString
+    LEA DX, totalMsg
+    CALL PrintString
 
-    call ReadThreeDigits
+    CALL ReadThreeDigits
 
-    cmp ax, 100
-    jb TOTAL_INVALID
+    CMP BX, 100
+    JB INVALID_TOTAL
 
-    cmp ax, 999
-    ja TOTAL_INVALID
+    CMP BX, 999
+    JA INVALID_TOTAL
 
-    mov configuredTotal, ax
+    MOV configuredTotal, BX
 
-    lea dx, successMsg
-    call PrintString
+    LEA DX, totalSetMsg
+    CALL PrintString
 
-    ret
+    CALL ShowRevenueStatus
+    RET
 
-TOTAL_INVALID:
+INVALID_TOTAL:
 
-    call InvalidInput
-
-    ret
+    CALL InvalidChoice
+    RET
 
 SetTotalPrice ENDP
 
 
-; =====================================
-; SET TICKET PRICE
-; =====================================
-
 SetTicketPrice PROC
 
-    lea dx, eventMsg
-    call PrintString
+    CALL SelectEvent
 
-    call ReadDigit
+    CMP AL, 0
+    JE PRICE_EXIT
 
-    cmp al, 1
-    jb PRICE_INVALID
+    MOV eventChoice, AL
 
-    cmp al, 3
-    ja PRICE_INVALID
+    LEA DX, priceMsg
+    CALL PrintString
 
-    mov eventChoice, al
+    CALL ReadThreeDigits
 
-    lea dx, newPriceMsg
-    call PrintString
+    CMP BX, 100
+    JB INVALID_PRICE
 
-    call ReadThreeDigits
+    CMP BX, 249
+    JA INVALID_PRICE
 
-    cmp ax, 100
-    jb PRICE_INVALID
+    XOR AX, AX
+    MOV AL, eventChoice
+    DEC AX
+    SHL AX, 1
+    MOV SI, AX
 
-    cmp ax, 249
-    ja PRICE_INVALID
+    MOV prices[SI], BX
 
-    mov bx, ax
+    LEA DX, priceSetMsg
+    CALL PrintString
 
-    ; Calculate array index
-    ; Each price occupies 2 bytes
+    RET
 
-    mov al, eventChoice
-    dec al
+INVALID_PRICE:
 
-    xor ah, ah
+    CALL InvalidChoice
 
-    shl ax, 1
+PRICE_EXIT:
 
-    mov si, ax
-
-    mov prices[si], bx
-
-    lea dx, priceSaved
-    call PrintString
-
-    ret
-
-PRICE_INVALID:
-
-    call InvalidInput
-
-    ret
+    RET
 
 SetTicketPrice ENDP
 
 
-; =====================================
-; USER PANEL
-; =====================================
+ViewTotalSold PROC
+
+    XOR AX, AX
+    MOV SI, 0
+    MOV CX, 3
+
+SUM_SOLD:
+
+    XOR BX, BX
+    MOV BL, ticketsSold[SI]
+
+    ADD AX, BX
+
+    INC SI
+    LOOP SUM_SOLD
+
+    LEA DX, soldMsg
+    CALL PrintString
+
+    CALL PrintNumber
+
+    RET
+
+ViewTotalSold ENDP
+
 
 UserPanel PROC
 
 USER_MENU:
 
-    call ClearScreen
+    LEA DX, newline
+    CALL PrintString
 
-    lea dx, userMenu
-    call PrintString
+    LEA DX, userTitle
+    CALL PrintString
 
-    call ReadDigit
+    LEA DX, userMenu
+    CALL PrintString
 
-    cmp al, 1
-    je BOOK_TICKET
+    CALL ReadDigit
 
-    cmp al, 2
-    je VIEW_PRICES
+    CMP AL, 1
+    JE BOOK_TICKET
 
-    cmp al, 3
-    je CHECK_SEATS
+    CMP AL, 2
+    JE VIEW_PRICE
 
-    cmp al, 4
-    je SPLIT_BILL
+    CMP AL, 3
+    JE CHECK_SEATS
 
-    cmp al, 5
-    je GENERATE_RECEIPT
+    CMP AL, 4
+    JE SPLIT_BILL
 
-    cmp al, 6
-    je USER_EXIT
+    CMP AL, 5
+    JE GENERATE_RECEIPT
 
-    call InvalidInput
-    jmp USER_MENU
+    CMP AL, 6
+    JE USER_EXIT
+
+    CALL InvalidChoice
+    JMP USER_MENU
 
 BOOK_TICKET:
 
-    call BookTicket
-    jmp USER_MENU
+    CALL BookTicket
+    JMP USER_MENU
 
-VIEW_PRICES:
+VIEW_PRICE:
 
-    call ViewPriceList
-    jmp USER_MENU
+    CALL ViewPriceList
+    JMP USER_MENU
 
 CHECK_SEATS:
 
-    call CheckSeats
-    jmp USER_MENU
+    CALL CheckSeats
+    JMP USER_MENU
 
 SPLIT_BILL:
 
-    call SplitLastBill
-    jmp USER_MENU
+    CALL SplitLastBill
+    JMP USER_MENU
 
 GENERATE_RECEIPT:
 
-    call GenReceipt
-    jmp USER_MENU
+    CALL GenReceipt
+    JMP USER_MENU
 
 USER_EXIT:
 
-    ret
+    RET
 
 UserPanel ENDP
 
 
-; =====================================
-; BOOK TICKET
-; =====================================
+SelectEvent PROC
+
+    LEA DX, eventMsg
+    CALL PrintString
+
+    CALL ReadDigit
+
+    CMP AL, 1
+    JB INVALID_EVENT
+
+    CMP AL, 3
+    JA INVALID_EVENT
+
+    RET
+
+INVALID_EVENT:
+
+    CALL InvalidChoice
+    XOR AL, AL
+
+    RET
+
+SelectEvent ENDP
+
 
 BookTicket PROC
 
-    ; Select event
+    CALL SelectEvent
 
-    lea dx, eventMsg
-    call PrintString
+    CMP AL, 0
+    JE BOOK_EXIT
 
-    call ReadDigit
+    MOV eventChoice, AL
 
-    cmp al, 1
-    jb BOOK_INVALID
+    LEA DX, bookQtyMsg
+    CALL PrintString
 
-    cmp al, 3
-    ja BOOK_INVALID
+    CALL ReadDigit
 
-    mov eventChoice, al
+    CMP AL, 1
+    JB INVALID_QUANTITY
 
-    ; Enter ticket quantity
+    CMP AL, 4
+    JA INVALID_QUANTITY
 
-    lea dx, ticketMsg
-    call PrintString
-
-    call ReadDigit
-
-    cmp al, 1
-    jb BOOK_INVALID
-
-    cmp al, 4
-    ja BOOK_INVALID
-
-    mov ticketCount, al
+    MOV ticketCount, AL
 
     ; Calculate event array index
 
-    mov al, eventChoice
-    dec al
-
-    xor ah, ah
-
-    mov si, ax
+    XOR BX, BX
+    MOV BL, eventChoice
+    DEC BX
 
     ; Check available seats
 
-    mov al, ticketCount
+    XOR AX, AX
+    MOV AL, ticketCount
 
-    cmp seatsLeft[si], al
-    jb NOT_ENOUGH_SEATS
+    CMP AL, seatsLeft[BX]
+    JA NOT_ENOUGH_SEATS
 
     ; Get ticket price
 
-    mov bx, si
+    SHL BX, 1
+    MOV AX, prices[BX]
 
-    shl bx, 1
+    ; Calculate bill
 
-    mov ax, prices[bx]
+    XOR CX, CX
+    MOV CL, ticketCount
 
-    ; Calculate price * tickets
+    MUL CX
 
-    xor bx, bx
+    ; Apply discount for 3 or 4 tickets
 
-    mov bl, ticketCount
+    CMP ticketCount, 3
+    JB NO_DISCOUNT
 
-    mul bx
+    SUB AX, 50
 
-    ; Apply Rs 50 discount
-    ; If tickets >= 3
-
-    cmp ticketCount, 3
-    jb NO_DISCOUNT
-
-    sub ax, 50
-
-    push ax
-
-    lea dx, discountMsg
-    call PrintString
-
-    pop ax
+    LEA DX, discountMsg
+    CALL PrintString
 
 NO_DISCOUNT:
 
-    mov billAmount, ax
+    MOV billAmount, AX
 
-    ; Update available seats
+    ; Update seats left
 
-    mov al, seatsLeft[si]
+    XOR BX, BX
+    MOV BL, eventChoice
+    DEC BX
 
-    sub al, ticketCount
+    XOR AX, AX
+    MOV AL, ticketCount
 
-    mov seatsLeft[si], al
+    SUB seatsLeft[BX], AL
 
     ; Update tickets sold
 
-    mov al, ticketsSold[si]
+    ADD ticketsSold[BX], AL
 
-    add al, ticketCount
+    ; Store latest booking details
 
-    mov ticketsSold[si], al
+    XOR AX, AX
+    MOV AL, eventChoice
+    DEC AX
 
-    ; Save last booking record
+    MOV lastBooking[0], AX
 
-    xor ax, ax
+    XOR AX, AX
+    MOV AL, ticketCount
 
-    mov al, eventChoice
-    mov lastBooking[0], ax
+    MOV lastBooking[2], AX
 
-    xor ax, ax
+    MOV AX, billAmount
+    MOV lastBooking[4], AX
 
-    mov al, ticketCount
-    mov lastBooking[2], ax
+    ; Add bill to total revenue
 
-    mov ax, billAmount
-    mov lastBooking[4], ax
+    ADD totalRevenue, AX
 
-    ; Display bill
+    ; Store bill in bill history array
 
-    lea dx, billMsg
-    call PrintString
+    CMP billCount, 50
+    JAE HISTORY_FULL
 
-    mov ax, billAmount
-    call Print3Digits
+    XOR BX, BX
+    MOV BL, billCount
 
-    lea dx, newline
-    call PrintString
+    SHL BX, 1
 
-    ret
+    MOV AX, billAmount
+    MOV billHistory[BX], AX
+
+    INC billCount
+
+    JMP DISPLAY_BOOKING
+
+HISTORY_FULL:
+
+    LEA DX, historyFull
+    CALL PrintString
+
+DISPLAY_BOOKING:
+
+    LEA DX, bookingMsg
+    CALL PrintString
+
+    LEA DX, billMsg
+    CALL PrintString
+
+    MOV AX, billAmount
+    CALL PrintNumber
+
+    CALL ShowRevenueStatus
+
+    RET
 
 NOT_ENOUGH_SEATS:
 
-    lea dx, noSeatsMsg
-    call PrintString
+    LEA DX, notEnoughMsg
+    CALL PrintString
 
-    ret
+    RET
 
-BOOK_INVALID:
+INVALID_QUANTITY:
 
-    call InvalidInput
+    CALL InvalidChoice
 
-    ret
+BOOK_EXIT:
+
+    RET
 
 BookTicket ENDP
 
 
-; =====================================
-; VIEW PRICE LIST
-; =====================================
+ShowRevenueStatus PROC
+
+    LEA DX, revenueMsg
+    CALL PrintString
+
+    MOV AX, totalRevenue
+    CALL PrintNumber
+
+    LEA DX, targetMsg
+    CALL PrintString
+
+    MOV AX, configuredTotal
+    CALL PrintNumber
+
+    MOV AX, totalRevenue
+    CMP AX, configuredTotal
+    JAE TARGET_ACHIEVED
+
+    MOV BX, configuredTotal
+    SUB BX, AX
+
+    LEA DX, remainingMsg
+    CALL PrintString
+
+    MOV AX, BX
+    CALL PrintNumber
+
+    LEA DX, notAchieved
+    CALL PrintString
+
+    RET
+
+TARGET_ACHIEVED:
+
+    LEA DX, achievedMsg
+    CALL PrintString
+
+    RET
+
+ShowRevenueStatus ENDP
+
 
 ViewPriceList PROC
 
-    lea dx, priceListMsg
-    call PrintString
+    LEA DX, priceTitle
+    CALL PrintString
 
-    lea dx, seminarMsg
-    call PrintString
+    LEA DX, seminarMsg
+    CALL PrintString
 
-    mov ax, prices[0]
-    call Print3Digits
+    MOV AX, prices[0]
+    CALL PrintNumber
 
-    lea dx, workshopMsg
-    call PrintString
+    LEA DX, workshopMsg
+    CALL PrintString
 
-    mov ax, prices[2]
-    call Print3Digits
+    MOV AX, prices[2]
+    CALL PrintNumber
 
-    lea dx, concertMsg
-    call PrintString
+    LEA DX, concertMsg
+    CALL PrintString
 
-    mov ax, prices[4]
-    call Print3Digits
+    MOV AX, prices[4]
+    CALL PrintNumber
 
-    lea dx, newline
-    call PrintString
-
-    ret
+    RET
 
 ViewPriceList ENDP
 
 
-; =====================================
-; CHECK AVAILABLE SEATS
-; =====================================
-
 CheckSeats PROC
 
-    lea dx, seatListMsg
-    call PrintString
+    LEA DX, seatsTitle
+    CALL PrintString
 
-    lea dx, seminarSeat
-    call PrintString
+    LEA DX, seminarSeat
+    CALL PrintString
 
-    xor ax, ax
-    mov al, seatsLeft[0]
-    call Print3Digits
+    XOR AX, AX
+    MOV AL, seatsLeft[0]
+    CALL PrintNumber
 
-    lea dx, workshopSeat
-    call PrintString
+    LEA DX, workshopSeat
+    CALL PrintString
 
-    xor ax, ax
-    mov al, seatsLeft[1]
-    call Print3Digits
+    XOR AX, AX
+    MOV AL, seatsLeft[1]
+    CALL PrintNumber
 
-    lea dx, concertSeat
-    call PrintString
+    LEA DX, concertSeat
+    CALL PrintString
 
-    xor ax, ax
-    mov al, seatsLeft[2]
-    call Print3Digits
+    XOR AX, AX
+    MOV AL, seatsLeft[2]
+    CALL PrintNumber
 
-    lea dx, newline
-    call PrintString
-
-    ret
+    RET
 
 CheckSeats ENDP
 
 
-; =====================================
-; SPLIT LAST BILL
-; =====================================
-
 SplitLastBill PROC
 
-    mov ax, lastBooking[4]
+    CMP lastBooking[2], 0
+    JE NO_LAST_BOOKING
 
-    cmp ax, 0
-    je NO_LAST_BILL
+    LEA DX, splitMsg
+    CALL PrintString
 
-    lea dx, splitMsg
-    call PrintString
+    CALL ReadDigit
 
-    call ReadDigit
+    CMP AL, 2
+    JB INVALID_SPLIT
 
-    cmp al, 2
-    jb SPLIT_INVALID
+    CMP AL, 9
+    JA INVALID_SPLIT
 
-    cmp al, 9
-    ja SPLIT_INVALID
+    MOV BL, AL
+    XOR BH, BH
 
-    mov peopleCount, al
+    MOV AX, lastBooking[4]
+    XOR DX, DX
 
-    ; Divide bill by people
+    DIV BX
 
-    mov ax, lastBooking[4]
+    ; Save remainder and quotient
 
-    xor bx, bx
+    PUSH DX
+    PUSH AX
 
-    mov bl, peopleCount
+    LEA DX, shareMsg
+    CALL PrintString
 
-    xor dx, dx
+    POP AX
+    CALL PrintNumber
 
-    div bx
+    ; Display remainder
 
-    ; AX = share
-    ; DX = remainder
+    POP AX
 
-    push dx
+    LEA DX, remainderMsg
+    CALL PrintString
 
-    lea dx, shareMsg
-    call PrintString
+    CALL PrintNumber
 
-    call Print3Digits
+    RET
 
-    lea dx, remainderMsg
-    call PrintString
+NO_LAST_BOOKING:
 
-    pop ax
+    LEA DX, noBookingMsg
+    CALL PrintString
 
-    call Print3Digits
+    RET
 
-    lea dx, newline
-    call PrintString
+INVALID_SPLIT:
 
-    ret
+    CALL InvalidChoice
 
-NO_LAST_BILL:
-
-    lea dx, noBookingMsg
-    call PrintString
-
-    ret
-
-SPLIT_INVALID:
-
-    call InvalidInput
-
-    ret
+    RET
 
 SplitLastBill ENDP
 
 
-; =====================================
-; GENERATE RECEIPT
-; =====================================
-
 GenReceipt PROC
 
-    mov ax, lastBooking[4]
+    CMP lastBooking[2], 0
+    JE NO_RECEIPT
 
-    cmp ax, 0
-    je NO_RECEIPT
+    LEA DX, receiptTitle
+    CALL PrintString
 
-    lea dx, receiptTitle
-    call PrintString
+    LEA DX, eventLabel
+    CALL PrintString
 
-    ; Display event name
+    MOV AX, lastBooking[0]
 
-    lea dx, receiptEvent
-    call PrintString
+    CMP AX, 0
+    JE RECEIPT_SEMINAR
 
-    mov ax, lastBooking[0]
+    CMP AX, 1
+    JE RECEIPT_WORKSHOP
 
-    cmp ax, 1
-    je RECEIPT_SEMINAR
-
-    cmp ax, 2
-    je RECEIPT_WORKSHOP
-
-    cmp ax, 3
-    je RECEIPT_CONCERT
-
-    jmp RECEIPT_END
+    JMP RECEIPT_CONCERT
 
 RECEIPT_SEMINAR:
 
-    lea dx, seminarName
-    call PrintString
+    LEA DX, seminarName
+    CALL PrintString
 
-    jmp PRINT_TICKET_COUNT
+    JMP RECEIPT_QUANTITY
 
 RECEIPT_WORKSHOP:
 
-    lea dx, workshopName
-    call PrintString
+    LEA DX, workshopName
+    CALL PrintString
 
-    jmp PRINT_TICKET_COUNT
+    JMP RECEIPT_QUANTITY
 
 RECEIPT_CONCERT:
 
-    lea dx, concertName
-    call PrintString
+    LEA DX, concertName
+    CALL PrintString
 
-PRINT_TICKET_COUNT:
+RECEIPT_QUANTITY:
 
-    lea dx, receiptTickets
-    call PrintString
+    LEA DX, quantityMsg
+    CALL PrintString
 
-    mov ax, lastBooking[2]
-    call Print3Digits
+    MOV AX, lastBooking[2]
+    CALL PrintNumber
 
-    lea dx, receiptBill
-    call PrintString
+    LEA DX, billMsg
+    CALL PrintString
 
-    mov ax, lastBooking[4]
-    call Print3Digits
+    MOV AX, lastBooking[4]
+    CALL PrintNumber
 
-    lea dx, newline
-    call PrintString
-
-    ret
+    RET
 
 NO_RECEIPT:
 
-    lea dx, noBookingMsg
-    call PrintString
+    LEA DX, noBookingMsg
+    CALL PrintString
 
-RECEIPT_END:
-
-    ret
+    RET
 
 GenReceipt ENDP
 
+; ==========================================
+; Helper Functions
+; ==========================================
 
-; =====================================
-; VIEW TOTAL TICKETS SOLD
-; EXTRA FUNCTIONALITY
-; =====================================
+ReadDigit PROC
 
-ViewTotalSold PROC
+    MOV AH, 01H
+    INT 21H
 
-    xor bx, bx
+    SUB AL, '0'
+    XOR AH, AH
 
-    mov si, 0
-    mov cx, 3
+    RET
 
-SUM_SOLD:
+ReadDigit ENDP
 
-    xor ax, ax
 
-    mov al, ticketsSold[si]
+ReadThreeDigits PROC
 
-    add bx, ax
+    XOR BX, BX
+    MOV CX, 3
 
-    inc si
+READ_THREE:
 
-    loop SUM_SOLD
+    CALL ReadDigit
 
-    lea dx, soldMsg
-    call PrintString
+    PUSH AX
 
-    mov ax, bx
+    MOV AX, BX
+    MOV DX, 10
+    MUL DX
 
-    call Print3Digits
+    MOV BX, AX
 
-    lea dx, newline
-    call PrintString
+    POP DX
+    ADD BX, DX
 
-    ret
+    LOOP READ_THREE
 
-ViewTotalSold ENDP
+    RET
 
+ReadThreeDigits ENDP
+
+
+PrintString PROC
+
+    MOV AH, 09H
+    INT 21H
+
+    RET
+
+PrintString ENDP
+
+
+PrintNumber PROC
+
+    PUSH AX
+    PUSH BX
+    PUSH CX
+    PUSH DX
+
+    CMP AX, 0
+    JNE CONVERT_NUMBER
+
+    MOV DL, '0'
+    MOV AH, 02H
+    INT 21H
+
+    JMP NUMBER_DONE
+
+CONVERT_NUMBER:
+
+    XOR CX, CX
+    MOV BX, 10
+
+NUMBER_LOOP:
+
+    XOR DX, DX
+    DIV BX
+
+    PUSH DX
+    INC CX
+
+    CMP AX, 0
+    JNE NUMBER_LOOP
+
+PRINT_DIGITS:
+
+    POP DX
+
+    ADD DL, '0'
+
+    MOV AH, 02H
+    INT 21H
+
+    LOOP PRINT_DIGITS
+
+NUMBER_DONE:
+
+    POP DX
+    POP CX
+    POP BX
+    POP AX
+
+    RET
+
+PrintNumber ENDP
+
+
+InvalidChoice PROC
+
+    LEA DX, invalidMsg
+    CALL PrintString
+
+    RET
+
+InvalidChoice ENDP
 
 END MAIN

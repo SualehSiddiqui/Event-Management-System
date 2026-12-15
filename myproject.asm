@@ -36,8 +36,11 @@ adminTitle   DB 13,10,'===== ADMIN PANEL =====$'
 adminMenu    DB 13,10,'1. Set Total Price'
              DB 13,10,'2. Set Ticket Price'
              DB 13,10,'3. View Total Tickets Sold'
-             DB 13,10,'4. Back'
+             DB 13,10,'4. Today''s Sale'
+             DB 13,10,'5. Back'
              DB 13,10,'Enter choice: $'
+
+saleTitle    DB 13,10,'===== TODAY''S SALE =====$'
 
 userTitle    DB 13,10,'===== USER PANEL =====$'
 userMenu     DB 13,10,'1. Book Ticket'
@@ -230,6 +233,9 @@ ADMIN_MENU:
     JE VIEW_SOLD
 
     CMP AL, 4
+    JE TODAY_SALE
+
+    CMP AL, 5
     JE ADMIN_EXIT
 
     CALL InvalidChoice
@@ -248,6 +254,14 @@ SET_PRICE:
 VIEW_SOLD:
 
     CALL ViewTotalSold
+    JMP ADMIN_MENU
+
+TODAY_SALE:
+
+    LEA DX, saleTitle
+    CALL PrintString
+
+    CALL ShowRevenueStatus
     JMP ADMIN_MENU
 
 ADMIN_EXIT:
@@ -346,9 +360,12 @@ SUM_SOLD:
     INC SI
     LOOP SUM_SOLD
 
+    PUSH AX
+
     LEA DX, soldMsg
     CALL PrintString
 
+    POP AX
     CALL PrintNumber
 
     RET
@@ -504,9 +521,6 @@ BookTicket PROC
 
     SUB AX, 50
 
-    LEA DX, discountMsg
-    CALL PrintString
-
 NO_DISCOUNT:
 
     MOV billAmount, AX
@@ -572,14 +586,6 @@ DISPLAY_BOOKING:
 
     LEA DX, bookingMsg
     CALL PrintString
-
-    LEA DX, billMsg
-    CALL PrintString
-
-    MOV AX, billAmount
-    CALL PrintNumber
-
-    CALL ShowRevenueStatus
 
     RET
 
@@ -739,11 +745,10 @@ SplitLastBill PROC
 
     ; Display remainder
 
-    POP AX
-
     LEA DX, remainderMsg
     CALL PrintString
 
+    POP AX
     CALL PrintNumber
 
     RET
@@ -817,6 +822,14 @@ RECEIPT_QUANTITY:
 
     MOV AX, lastBooking[4]
     CALL PrintNumber
+
+    CMP lastBooking[2], 3
+    JB RECEIPT_STATUS
+
+    LEA DX, discountMsg
+    CALL PrintString
+
+RECEIPT_STATUS:
 
     RET
 

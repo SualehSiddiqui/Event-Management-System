@@ -24,8 +24,6 @@ billAmount   DW 0
 eventChoice  DB 0
 ticketCount  DB 0
 
-newline      DB 13,10,'$'
-
 mainTitle    DB 13,10,'===== EVENT MANAGEMENT SYSTEM =====$'
 mainMenu     DB 13,10,'1. Admin Panel'
              DB 13,10,'2. User Panel'
@@ -36,7 +34,7 @@ adminTitle   DB 13,10,'===== ADMIN PANEL =====$'
 adminMenu    DB 13,10,'1. Set Total Price'
              DB 13,10,'2. Set Ticket Price'
              DB 13,10,'3. View Total Tickets Sold'
-             DB 13,10,'4. Today''s Sale'
+             DB 13,10,'4. Today', 39,'s Sale'
              DB 13,10,'5. Back'
              DB 13,10,'Enter choice: $'
 
@@ -106,6 +104,7 @@ quantityMsg  DB 13,10,'Tickets: $'
 historyFull  DB 13,10,'Bill history is full! New bill was not stored.$'
 historyMsg   DB 13,10,'Bills stored in history: $'
 
+pressKeyMsg  DB 13,10,13,10,'Press any key to continue...$'
 exitMsg      DB 13,10,'Thank you for using the system!$'
 
 .CODE
@@ -117,8 +116,7 @@ MAIN PROC
 
 MAIN_MENU:
 
-    LEA DX, newline
-    CALL PrintString
+    CALL ClearScreen
 
     LEA DX, mainTitle
     CALL PrintString
@@ -138,6 +136,7 @@ MAIN_MENU:
     JE EXIT_PROGRAM
 
     CALL InvalidChoice
+    CALL PauseScreen
     JMP MAIN_MENU
 
 OPEN_ADMIN:
@@ -155,8 +154,35 @@ EXIT_PROGRAM:
 
     MOV AH, 4CH
     INT 21H
-
 MAIN ENDP
+    
+
+ClearScreen PROC
+    MOV AX, 0600H    ; Scroll entire screen up (clear)
+    MOV BH, 07H      ; Normal text attribute
+    MOV CX, 0000H    ; Top-left corner (row 0, column 0)
+    MOV DX, 184FH    ; Bottom-right corner (row 24, column 79)
+    INT 10H
+
+    MOV AH, 02H      ; Set cursor position
+    MOV BH, 00H      ; Page 0
+    MOV DX, 0000H    ; Row 0, column 0
+    INT 10H
+
+    RET
+ClearScreen ENDP
+
+
+PauseScreen PROC
+    LEA DX, pressKeyMsg
+    CALL PrintString
+
+    MOV AH, 08H      ; Wait for single keystroke without echo
+    INT 21H
+
+    RET
+PauseScreen ENDP
+
 
 AdminLogin PROC
 
@@ -198,6 +224,7 @@ PIN_MATCH:
 
     LEA DX, lockedMsg
     CALL PrintString
+    CALL PauseScreen
     
     RET
 
@@ -212,8 +239,7 @@ AdminLogin ENDP
 AdminPanel PROC
 ADMIN_MENU:
 
-    LEA DX, newline
-    CALL PrintString
+    CALL ClearScreen
 
     LEA DX, adminTitle
     CALL PrintString
@@ -239,21 +265,25 @@ ADMIN_MENU:
     JE ADMIN_EXIT
 
     CALL InvalidChoice
+    CALL PauseScreen
     JMP ADMIN_MENU
 
 SET_TOTAL:
 
     CALL SetTotalPrice
+    CALL PauseScreen
     JMP ADMIN_MENU
 
 SET_PRICE:
 
     CALL SetTicketPrice
+    CALL PauseScreen
     JMP ADMIN_MENU
 
 VIEW_SOLD:
 
     CALL ViewTotalSold
+    CALL PauseScreen
     JMP ADMIN_MENU
 
 TODAY_SALE:
@@ -262,6 +292,7 @@ TODAY_SALE:
     CALL PrintString
 
     CALL ShowRevenueStatus
+    CALL PauseScreen
     JMP ADMIN_MENU
 
 ADMIN_EXIT:
@@ -377,8 +408,7 @@ UserPanel PROC
 
 USER_MENU:
 
-    LEA DX, newline
-    CALL PrintString
+    CALL ClearScreen
 
     LEA DX, userTitle
     CALL PrintString
@@ -407,31 +437,37 @@ USER_MENU:
     JE USER_EXIT
 
     CALL InvalidChoice
+    CALL PauseScreen
     JMP USER_MENU
 
 BOOK_TICKET:
 
     CALL BookTicket
+    CALL PauseScreen
     JMP USER_MENU
 
 VIEW_PRICE:
 
     CALL ViewPriceList
+    CALL PauseScreen
     JMP USER_MENU
 
 CHECK_SEATS:
 
     CALL CheckSeats
+    CALL PauseScreen
     JMP USER_MENU
 
 SPLIT_BILL:
 
     CALL SplitLastBill
+    CALL PauseScreen
     JMP USER_MENU
 
 GENERATE_RECEIPT:
 
     CALL GenReceipt
+    CALL PauseScreen
     JMP USER_MENU
 
 USER_EXIT:
@@ -587,6 +623,18 @@ DISPLAY_BOOKING:
     LEA DX, bookingMsg
     CALL PrintString
 
+    LEA DX, billMsg
+    CALL PrintString
+
+    MOV AX, billAmount
+    CALL PrintNumber
+
+    CMP ticketCount, 3
+    JB BOOK_EXIT
+
+    LEA DX, discountMsg
+    CALL PrintString
+
     RET
 
 NOT_ENOUGH_SEATS:
@@ -613,6 +661,13 @@ ShowRevenueStatus PROC
     CALL PrintString
 
     MOV AX, totalRevenue
+    CALL PrintNumber
+
+    LEA DX, historyMsg
+    CALL PrintString
+
+    XOR AX, AX
+    MOV AL, billCount
     CALL PrintNumber
 
     LEA DX, targetMsg
@@ -848,9 +903,20 @@ GenReceipt ENDP
 
 ReadDigit PROC
 
+READ_AGAIN:
+
     MOV AH, 01H
     INT 21H
 
+    ; Check lower limit
+    CMP AL, '0'
+    JB READ_AGAIN
+
+    ; Check upper limit
+    CMP AL, '9'
+    JA READ_AGAIN
+
+    ; Convert ASCII to number
     SUB AL, '0'
     XOR AH, AH
 
@@ -868,14 +934,17 @@ READ_THREE:
 
     CALL ReadDigit
 
+    ; Preserve the new digit
     PUSH AX
 
+    ; Multiply previous number by 10
     MOV AX, BX
     MOV DX, 10
     MUL DX
 
     MOV BX, AX
 
+    ; Add new digit
     POP DX
     ADD BX, DX
 
